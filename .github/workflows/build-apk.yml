@@ -1,0 +1,65 @@
+name: Build Naruto Translator APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept Android SDK & NDK licenses
+        run: |
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build Signed Release APK (C++ NDK + R8)
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Package APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Naruto-Mobile-Dich.apk
+          ls -lh Naruto-Mobile-Dich.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Naruto-Mobile-Dich-APK
+          path: Naruto-Mobile-Dich.apk
+          if-no-files-found: error
+
+      - name: Publish Direct Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "Naruto Mobile Dịch (Bản mới nhất)"
+          files: Naruto-Mobile-Dich.apk
+          prerelease: false
+          make_latest: true
+
+      - name: Print Phone Download Instructions
+        run: |
+          DL_URL="https://github.com/${{ github.repository }}/releases/download/latest/Naruto-Mobile-Dich.apk"
+          echo "### Tải thẳng APK về điện thoại" >> $GITHUB_STEP_SUMMARY
+          echo "- **Link tải trực tiếp (Repo Public):** [$DL_URL]($DL_URL)" >> $GITHUB_STEP_SUMMARY
+          echo "- Nếu để Repo Private: Tải file trong mục **Artifacts** bên dưới về máy tính rồi chạy \`python serve_apk.py Naruto-Mobile-Dich.apk\` để bắn sang điện thoại qua Wi-Fi." >> $GITHUB_STEP_SUMMARY
